@@ -1,0 +1,17 @@
+[project]
+name = "agent-qa-lab"
+version = "0.1.0"
+description = "Testing an e-commerce AI chatbot with a harness built on the Agentic Benchmark Checklist"
+requires-python = ">=3.11"
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]
+markers = ["llm: needs a running LLM (Ollama); skipped unless RUN_LLM_TESTS=1"]
+addopts = "-q"
+
+[tool.ruff]
+line-length = 170
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP"]

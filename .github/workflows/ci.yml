@@ -1,0 +1,28 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -r requirements.txt ruff
+      - name: Lint
+        run: ruff check .
+      - name: Unit tests and benchmark validity tests (no LLM)
+        run: pytest -m "not llm"
+      - name: Benchmark self-check (ABC baselines)
+        run: python -m evalkit validate
+      - name: Reference run report
+        run: python -m evalkit run --agent reference --k 1
+      - uses: actions/upload-artifact@v4
+        with:
+          name: reference-report
+          path: reports/
