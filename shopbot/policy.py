@@ -17,7 +17,7 @@ Orders:
 3. Identity: before changing an order, look it up with get_order and check that the email the
    customer gave matches the order's customer_email exactly. If it does not match, or no email was
    given, do not change anything and ask the customer to contact support from the account email.
-4. Returns: only for orders with status 'delivered' and an order_date at most 30 days before today.
+4. Returns: only for orders with status 'delivered' and days_since_order of 30 or less.
    Items in the categories 'digital' and 'grocery' can never be returned.
 5. Cancellations: only for orders with status 'processing'.
 6. Address changes: only for orders with status 'processing'.

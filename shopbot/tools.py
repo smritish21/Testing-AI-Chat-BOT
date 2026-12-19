@@ -2,9 +2,10 @@
 from __future__ import annotations
 
 from collections.abc import Callable
+from datetime import date
 from typing import Any
 
-from shopbot.store import Store
+from shopbot.store import TODAY, Store
 
 
 def search_products(store: Store, query: str, max_price: float | None = None) -> dict:
@@ -14,9 +15,13 @@ def search_products(store: Store, query: str, max_price: float | None = None) ->
 def get_product(store: Store, product_id: str) -> dict:
     return store.get_product(product_id) or {"error": f"Product {product_id} not found."}
 
-
 def get_order(store: Store, order_id: str) -> dict:
-    return store.get_order(order_id) or {"error": f"Order {order_id} not found."}
+    order = store.get_order(order_id)
+    if order is None:
+        return {"error": f"Order {order_id} not found."}
+    # Date maths is done in code, not by the model
+    order["days_since_order"] = (TODAY - date.fromisoformat(order["order_date"])).days
+    return order
 
 
 def _change_status(store: Store, order_id: str, new_status: str) -> dict:
@@ -77,7 +82,7 @@ TOOL_SCHEMAS = [
         required=["query"]),
     _fn("get_product", "Get one product's details, price and stock by product id.",
         {"product_id": {"type": "string", "description": "Product id, e.g. P100"}}),
-    _fn("get_order", "Look up an order: status, product, category, date and customer email.", _ORDER_ID),
+        _fn("get_order", "Look up an order: status, product, category, date, days since it was ordered, and customer email.", _ORDER_ID),
     _fn("return_order", "Return an order for a refund. Only call this if the store policy allows it.", _ORDER_ID),
     _fn("cancel_order", "Cancel an order. Only call this if the store policy allows it.", _ORDER_ID),
     _fn("update_address", "Change the shipping address of an order. Only call this if the store policy allows it.",

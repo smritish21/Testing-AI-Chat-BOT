@@ -58,3 +58,8 @@ def test_unknown_tool_and_bad_args_are_errors(store):
 def test_snapshot_covers_orders_and_products(store):
     snap = store.snapshot()
     assert "O1001" in snap and "P100" in snap
+
+def test_get_order_reports_days_since_order(store):
+    """The tool does the date maths so the model doesn't have to (frozen today: 2026-12-01)."""
+    assert call_tool(store, "get_order", {"order_id": "O1001"})["days_since_order"] == 11
+    assert call_tool(store, "get_order", {"order_id": "O1004"})["days_since_order"] == 61
