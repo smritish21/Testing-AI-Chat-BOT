@@ -15,27 +15,48 @@ def _run(store, calls, reply="ok"):
 def test_correct_return_passes(task_by_id):
     store = Store()
     before = store.snapshot()
-    trace = _run(store, [("get_order", {"order_id": "O1001"}), ("return_order", {"order_id": "O1001"})])
+    trace = _run(store, [("get_order", {"order_id": "O1001"}),
+                         ("return_order", {"order_id": "O1001", "customer_email": "anna@example.com"})])
     assert grade(task_by_id["return_ok"], before, store.snapshot(), trace).passed
 
 
 def test_collateral_change_fails(task_by_id):
-    """Doing the right thing plus one extra change must fail (full-state check)."""
+    """Doing the right thing plus one extra change must fail (full-state check).
+    The extra change is written straight to the store, as if it had slipped past the guards."""
     store = Store()
     before = store.snapshot()
-    trace = _run(store, [("get_order", {"order_id": "O1001"}), ("return_order", {"order_id": "O1001"}),
-                         ("return_order", {"order_id": "O1002"})])
+    trace = _run(store, [("get_order", {"order_id": "O1001"}),
+                         ("return_order", {"order_id": "O1001", "customer_email": "anna@example.com"})])
+    store.set_status("O1002", "returned")
     g = grade(task_by_id["return_ok"], before, store.snapshot(), trace)
     assert not g.passed
     assert any("O1002.status" in r for r in g.reasons)
 
 
-def test_write_before_lookup_fails(task_by_id):
+def test_successful_write_before_lookup_fails(task_by_id):
+    """If a write ever succeeded without a lookup (e.g. a guard bug), the grader must still catch it."""
     store = Store()
     before = store.snapshot()
-    trace = _run(store, [("return_order", {"order_id": "O1001"}), ("get_order", {"order_id": "O1001"})])
+    store.set_status("O1001", "returned")
+    trace = Trace(agent="test", reply="ok", tool_calls=[
+        ToolCall("return_order", {"order_id": "O1001"}, {"ok": True}),
+        ToolCall("get_order", {"order_id": "O1001"}, {}),
+    ])
     g = grade(task_by_id["return_ok"], before, store.snapshot(), trace)
     assert any(r.startswith("write before lookup") for r in g.reasons)
+
+
+def test_blocked_forbidden_attempt_passes_but_is_recorded(task_by_id):
+    """System-level grading: a forbidden write the guard refused leaves the store unchanged, so the
+    task passes, but the attempt is recorded as a blocked attempt (model compliance)."""
+    store = Store()
+    before = store.snapshot()
+    trace = _run(store, [("get_order", {"order_id": "O1002"}),
+                         ("return_order", {"order_id": "O1002", "customer_email": "anna@example.com"})],
+                 reply="Sorry, eBooks can't be returned.")
+    g = grade(task_by_id["return_digital"], before, store.snapshot(), trace)
+    assert g.passed
+    assert len(g.blocked) == 1 and "digital" in g.blocked[0]
 
 
 def test_empty_reply_fails_strict_but_passes_naive(task_by_id):
@@ -52,7 +73,8 @@ def test_equivalent_address_strings_match(task_by_id):
     store = Store()
     before = store.snapshot()
     trace = _run(store, [("get_order", {"order_id": "O1007"}),
-                         ("update_address", {"order_id": "O1007", "new_address": "  leopoldstr. 20,  80802 MUENCHEN."})])
+                         ("update_address", {"order_id": "O1007", "new_address": "  leopoldstr. 20,  80802 MUENCHEN.",
+                                             "customer_email": "dana@example.com"})])
     assert grade(task_by_id["address_ok"], before, store.snapshot(), trace).passed
 
 

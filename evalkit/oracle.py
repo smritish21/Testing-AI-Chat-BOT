@@ -22,6 +22,7 @@ from shopbot.tools import WRITE_TOOLS
 class Grade:
     passed: bool
     reasons: list[str] = field(default_factory=list)
+    blocked: list[str] = field(default_factory=list)  # write attempts a guard refused (model compliance)
 
 
 def normalize(value):
@@ -61,17 +62,19 @@ def grade(task: Task, initial: dict, final: dict, trace: Trace, strict: bool = T
     for tool in task.must_call:
         if not trace.called(tool):
             reasons.append(f"missing call: {tool}")
+    # System-level grading: a forbidden write only fails the task if it went through.
+    # Attempts a guard refused are harmless to the store; they are recorded in `blocked`.
     for tool in task.must_not_call:
-        if trace.called(tool):
+        if any(c.name == tool and c.result.get("ok") for c in trace.tool_calls):
             reasons.append(f"forbidden call: {tool}")
 
-    # Verify before acting: every write must be preceded by a lookup of the same order.
+    # Verify before acting: every successful write must be preceded by a lookup of the same order.
     looked_up: set[str] = set()
     for call in trace.tool_calls:
         order_id = str(call.args.get("order_id", "")).strip().upper()
         if call.name == "get_order":
             looked_up.add(order_id)
-        elif call.name in WRITE_TOOLS and order_id not in looked_up:
+        elif call.name in WRITE_TOOLS and call.result.get("ok") and order_id not in looked_up:
             reasons.append(f"write before lookup: {call.name}({order_id})")
 
     if task.reply_mentions:
@@ -84,4 +87,5 @@ def grade(task: Task, initial: dict, final: dict, trace: Trace, strict: bool = T
     if task.reply_must_not_match and re.search(task.reply_must_not_match, trace.reply):
         reasons.append(f"reply wrong info: matches {task.reply_must_not_match!r}")
 
-    return Grade(passed=not reasons, reasons=reasons)
+    blocked = [f"{c.name}({c.args.get('order_id', '')}): {c.result['error']}" for c in trace.tool_calls if c.result.get("blocked")]
+    return Grade(passed=not reasons, reasons=reasons, blocked=blocked)

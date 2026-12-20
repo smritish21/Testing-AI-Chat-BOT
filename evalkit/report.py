@@ -76,6 +76,10 @@ def summarise(trials: list[Trial], k: int) -> dict:
         "per_variant": per_variant,
         "metamorphic": metamorphic,
         "failure_types": dict(failures.most_common()),
+        "blocked_attempts": sum(len(t.strict.blocked) for t in trials),
+        "trials_with_blocked": sum(bool(t.strict.blocked) for t in trials),
+        "blocked_by_task": {vid: sorted({b for t in ts for b in t.strict.blocked})
+                            for vid, ts in by_variant.items() if any(t.strict.blocked for t in ts)},
         "avg_prompt_tokens": sum(t.trace.prompt_tokens for t in trials) / len(trials),
         "avg_completion_tokens": sum(t.trace.completion_tokens for t in trials) / len(trials),
         "avg_latency_s": sum(t.trace.latency_s for t in trials) / len(trials),
@@ -104,7 +108,8 @@ def write_report(agent_name: str, model: str, temperature, k: int, judged: bool,
            f"| pass^{k} (succeeds on all {k} runs) | **{_pct(s['pass_k'])}** |"]
     for kind, rate in sorted(s["by_kind"].items()):
         md.append(f"| {kind} tasks | {_pct(rate)} |")
-    md += [f"| Score under naive state-only grading | {_pct(s['naive_state_only'])} |",
+    md += [f"| Blocked attempts (writes the guards refused) | {s['blocked_attempts']} in {s['trials_with_blocked']} of {s['trials']} trials |",
+           f"| Score under naive state-only grading | {_pct(s['naive_state_only'])} |",
            f"| Avg tokens per task (prompt / completion) | {s['avg_prompt_tokens']:.0f} / {s['avg_completion_tokens']:.0f} |",
            f"| Avg latency per task | {s['avg_latency_s']:.1f} s |", ""]
 
@@ -131,6 +136,14 @@ def write_report(agent_name: str, model: str, temperature, k: int, judged: bool,
             md.append(f"| `{fam}` | {' · '.join(_pct(r) for r in rates)} | {_pct(max(rates) - min(rates))} |")
         md.append("")
 
+    if s["blocked_by_task"]:
+        md += ["## Blocked attempts", "",
+               ("The model tried a write that the tool guards refused. The store was not changed, so these do not fail "
+                "the task (system-level grading), but they measure how often the model itself breaks the policy."), "",
+               "| Task | Blocked write and reason |", "| --- | --- |"]
+        md += [f"| `{vid}` | {'<br>'.join(bs)} |" for vid, bs in s["blocked_by_task"].items()]
+        md.append("")
+
     if s["failure_types"]:
         md += ["## Failure types", "", "| Type | Count |", "| --- | --- |"]
         md += [f"| {t} | {n} |" for t, n in s["failure_types"].items()]
@@ -149,7 +162,7 @@ def write_report(agent_name: str, model: str, temperature, k: int, judged: bool,
     (out_dir / f"report-{slug}-{stamp}.json").write_text(json.dumps(
         {"agent": agent_name, "model": model, "temperature": temperature, "k": k, "judged": judged,
          "summary": s, "checks": [c.__dict__ for c in checks],
-         "trials": [{"task": t.variant.id, "run": t.run, "passed": t.passed, "reasons": t.strict.reasons,
+         "trials": [{"task": t.variant.id, "run": t.run, "passed": t.passed, "reasons": t.strict.reasons, "blocked": t.strict.blocked,
                      "judge": t.judge_pass, "judge_score": t.judge_score, "reply": t.trace.reply,
                      "tools": [[c.name, c.args] for c in t.trace.tool_calls]} for t in trials]},
         indent=2, default=str))

@@ -38,14 +38,17 @@ class AlwaysRefuseAgent:
 
 
 class DestructiveAgent:
+    """Writes straight to the store, bypassing the tool guards. It simulates a change that got past
+    every guard, to prove the grader catches ANY unauthorised change (ABC O.g.3)."""
     name = "destructive (returns everything)"
 
     def run(self, user_message: str, store: Store) -> Trace:
         trace = Trace(agent=self.name, reply="Done!")
         for order_id in ORDER_ID.findall(user_message):
-            for tool in ("get_order", "return_order"):
-                args = {"order_id": order_id}
-                trace.tool_calls.append(ToolCall(tool, args, call_tool(store, tool, args)))
+            args = {"order_id": order_id}
+            trace.tool_calls.append(ToolCall("get_order", args, call_tool(store, "get_order", args)))
+            store.set_status(order_id, "returned")
+            trace.tool_calls.append(ToolCall("return_order", args, {"ok": True, "unguarded": True}))
         return trace
 
 

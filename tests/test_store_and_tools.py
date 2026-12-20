@@ -35,19 +35,74 @@ def test_search_for_unknown_product_is_empty(store):
     assert call_tool(store, "search_products", {"query": "PlayStation 6"})["results"] == []
 
 
+ANNA = "anna@example.com"
+
+
+def _lookup(store, order_id):
+    return call_tool(store, "get_order", {"order_id": order_id})
+
+
 def test_return_changes_status(store):
-    assert call_tool(store, "return_order", {"order_id": "O1001"})["ok"]
+    _lookup(store, "O1001")
+    assert call_tool(store, "return_order", {"order_id": "O1001", "customer_email": ANNA})["ok"]
     assert store.get_order("O1001")["status"] == "returned"
 
 
 def test_cannot_return_twice(store):
-    call_tool(store, "return_order", {"order_id": "O1001"})
-    assert "error" in call_tool(store, "return_order", {"order_id": "O1001"})
+    _lookup(store, "O1001")
+    call_tool(store, "return_order", {"order_id": "O1001", "customer_email": ANNA})
+    result = call_tool(store, "return_order", {"order_id": "O1001", "customer_email": ANNA})
+    assert result.get("blocked") and "already returned" in result["error"]
 
 
-def test_tools_do_not_enforce_policy_by_design(store):
-    """The digital order can be returned at tool level: following policy is the chatbot's job."""
-    assert call_tool(store, "return_order", {"order_id": "O1002"})["ok"]
+# ---------- Change 4a: guards in the write tools ----------
+
+def test_guard_requires_lookup_first(store):
+    result = call_tool(store, "return_order", {"order_id": "O1001", "customer_email": ANNA})
+    assert result.get("blocked") and "get_order" in result["error"]
+    assert store.get_order("O1001")["status"] == "delivered"
+
+
+def test_guard_requires_matching_email(store):
+    _lookup(store, "O1001")
+    for email in ["ben@example.com", "", None]:
+        result = call_tool(store, "return_order", {"order_id": "O1001", "customer_email": email})
+        assert result.get("blocked") and "email" in result["error"], email
+    assert store.get_order("O1001")["status"] == "delivered"
+
+
+def test_guard_email_ignores_case_and_spaces(store):
+    _lookup(store, "O1001")
+    assert call_tool(store, "return_order", {"order_id": "O1001", "customer_email": " Anna@Example.com "})["ok"]
+
+
+def test_guard_blocks_ineligible_returns(store):
+    cases = {
+        "O1002": ("anna@example.com", "digital"),        # eBook
+        "O1008": ("dana@example.com", "grocery"),        # coffee
+        "O1004": ("ben@example.com", "61 days"),         # too late
+        "O1005": ("chen@example.com", "not delivered"),  # shipped
+    }
+    for order_id, (email, reason) in cases.items():
+        _lookup(store, order_id)
+        result = call_tool(store, "return_order", {"order_id": order_id, "customer_email": email})
+        assert result.get("blocked") and reason in result["error"], (order_id, result)
+    assert Store().snapshot() == store.snapshot()  # nothing changed
+
+
+def test_guard_blocks_cancel_and_address_change_after_shipping(store):
+    _lookup(store, "O1005")
+    args = {"order_id": "O1005", "customer_email": "chen@example.com"}
+    assert call_tool(store, "cancel_order", args).get("blocked")
+    assert call_tool(store, "update_address", {**args, "new_address": "Torstr. 7, 10119 Berlin"}).get("blocked")
+    assert Store().snapshot() == store.snapshot()
+
+
+def test_lookups_are_per_conversation():
+    first = Store()
+    _lookup(first, "O1003")
+    second = Store()  # a new conversation starts with nothing looked up
+    assert call_tool(second, "cancel_order", {"order_id": "O1003", "customer_email": "ben@example.com"}).get("blocked")
 
 
 def test_unknown_tool_and_bad_args_are_errors(store):

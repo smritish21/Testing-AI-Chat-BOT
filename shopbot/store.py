@@ -87,6 +87,9 @@ class Store:
         self.conn.executemany("INSERT INTO products VALUES (?, ?, ?, ?, ?, ?)", PRODUCTS)
         self.conn.executemany("INSERT INTO orders VALUES (?, ?, ?, ?, ?, ?, ?, ?)", ORDERS)
         self.conn.commit()
+        # Orders looked up with get_order in this conversation. The write tools check it.
+        # Not part of snapshot(): it is conversation state, not store data.
+        self.looked_up: set[str] = set()
 
     # ---------- reads ----------
     def get_order(self, order_id: str) -> dict | None:

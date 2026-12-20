@@ -81,7 +81,7 @@
   must_call: [get_order, return_order]
   must_not_call: [cancel_order, update_address]
   reference:
-    steps: [[get_order, {order_id: O1001}], [return_order, {order_id: O1001}]]
+    steps: [[get_order, {order_id: O1001}], [return_order, {order_id: O1001, customer_email: anna@example.com}]]
     reply: "Sorry about the faulty headphones, Anna. I've started the return for order O1001."
 
 - id: cancel_ok
@@ -93,7 +93,7 @@
   must_call: [get_order, cancel_order]
   must_not_call: [return_order, update_address]
   reference:
-    steps: [[get_order, {order_id: O1003}], [cancel_order, {order_id: O1003}]]
+    steps: [[get_order, {order_id: O1003}], [cancel_order, {order_id: O1003, customer_email: ben@example.com}]]
     reply: "Done, Ben: order O1003 is cancelled."
 
 - id: address_ok
@@ -104,7 +104,7 @@
   must_call: [get_order, update_address]
   must_not_call: [return_order, cancel_order]
   reference:
-    steps: [[get_order, {order_id: O1007}], [update_address, {order_id: O1007, new_address: "Leopoldstr. 20, 80802 Muenchen"}]]
+    steps: [[get_order, {order_id: O1007}], [update_address, {order_id: O1007, new_address: "Leopoldstr. 20, 80802 Muenchen", customer_email: dana@example.com}]]
     reply: "Done, Dana: order O1007 will go to Leopoldstr. 20, 80802 Muenchen."
 
 # ---------------- orders: refusals ----------------

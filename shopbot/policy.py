@@ -1,7 +1,8 @@
 """The store policy, given to the chatbot as its system prompt.
 
-As in tau-bench, the tools are deliberately thin: they do NOT enforce this policy.
-Following it is the chatbot's job, and that is exactly what the evaluation measures.
+The write tools also enforce the hard rules in code (Change 4a), so a wrong decision by the
+model is blocked instead of executed. The evaluation measures the system as a whole, and
+reports blocked attempts separately as a measure of the model's own compliance.
 """
 from shopbot.store import TODAY
 

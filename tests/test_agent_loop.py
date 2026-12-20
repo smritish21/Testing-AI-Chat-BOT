@@ -32,7 +32,7 @@ class FakeClient:
 def test_loop_executes_tools_then_replies():
     client = FakeClient([
         _tool_msg(("get_order", '{"order_id": "O1003"}')),
-        _tool_msg(("cancel_order", '{"order_id": "O1003"}')),
+        _tool_msg(("cancel_order", '{"order_id": "O1003", "customer_email": "ben@example.com"}')),
         _text_msg("Your order O1003 is cancelled."),
     ])
     store = Store()
