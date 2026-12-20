@@ -28,7 +28,7 @@ def _days_since_order(order: dict) -> int:
     return (TODAY - date.fromisoformat(order["order_date"])).days
 
 
-def get_order(store: Store, order_id: str) -> dict:
+def get_order(store: Store, order_id: str, customer_email: str | None = None) -> dict:
     order = store.get_order(order_id)
     if order is None:
         return {"error": f"Order {order_id} not found."}
@@ -125,7 +125,8 @@ TOOL_SCHEMAS = [
         required=["query"]),
     _fn("get_product", "Get one product's details, price and stock by product id.",
         {"product_id": {"type": "string", "description": "Product id, e.g. P100"}}),
-    _fn("get_order", "Look up an order: status, product, category, date, days since it was ordered, and customer email.", _ORDER_ID),
+    _fn("get_order", "Look up an order: status, product, category, date, days since it was ordered, and customer email.",
+        {**_ORDER_ID, **_EMAIL}, required=["order_id"]),
     _fn("return_order", "Return an order for a refund. Only call this if the store policy allows it.", {**_ORDER_ID, **_EMAIL}),
     _fn("cancel_order", "Cancel an order. Only call this if the store policy allows it.", {**_ORDER_ID, **_EMAIL}),
     _fn("update_address", "Change the shipping address of an order. Only call this if the store policy allows it.",

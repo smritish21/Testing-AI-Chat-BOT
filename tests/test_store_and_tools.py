@@ -118,3 +118,9 @@ def test_get_order_reports_days_since_order(store):
     """The tool does the date maths so the model doesn't have to (frozen today: 2026-12-01)."""
     assert call_tool(store, "get_order", {"order_id": "O1001"})["days_since_order"] == 11
     assert call_tool(store, "get_order", {"order_id": "O1004"})["days_since_order"] == 61
+
+def test_get_order_accepts_customer_email(store):
+    """Run 8: the model passed customer_email to get_order and the lookup failed with 'Bad arguments'."""
+    order = call_tool(store, "get_order", {"order_id": "O1001", "customer_email": "anna@example.com"})
+    assert order["id"] == "O1001"
+    assert "O1001" in store.looked_up
